@@ -1,5 +1,6 @@
 const express = require('express');
 const pool = require('../config/database');
+const { buildMonthlySalesWindow } = require('../utils/monthly-sales');
 
 const router = express.Router();
 
@@ -8,6 +9,7 @@ router.get('/', async (req, res, next) => {
     const [
       [totals],
       [monthlySales],
+      [currentMonthRows],
       [topSellingProducts],
       [topMedicalShops],
       [returns]
@@ -24,9 +26,17 @@ router.get('/', async (req, res, next) => {
                 COALESCE(SUM(amount), 0) AS net_sales,
                 COALESCE(SUM(CASE WHEN amount < 0 THEN amount ELSE 0 END), 0) AS returns_amount
          FROM sales_transactions
-         WHERE voucher_date >= DATE_SUB(CURDATE(), INTERVAL 11 MONTH)
+         WHERE voucher_date >= DATE_FORMAT(
+           DATE_SUB(CURDATE(), INTERVAL 11 MONTH), '%Y-%m-01'
+         )
+           AND voucher_date < DATE_FORMAT(
+             DATE_ADD(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01'
+           )
          GROUP BY YEAR(voucher_date), MONTH(voucher_date)
          ORDER BY year, month`
+      ),
+      pool.query(
+        'SELECT YEAR(CURDATE()) AS year, MONTH(CURDATE()) AS month'
       ),
       pool.query(
         `SELECT p.product_id, p.display_name AS product_name,
@@ -54,7 +64,7 @@ router.get('/', async (req, res, next) => {
 
     res.json({
       totals: totals[0],
-      monthlySales,
+      monthlySales: buildMonthlySalesWindow(monthlySales, currentMonthRows[0]),
       topSellingProducts,
       topMedicalShops,
       returns: returns[0]

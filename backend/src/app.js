@@ -4,10 +4,12 @@ const pool = require('./config/database');
 const errorHandler = require('./middleware/error-handler');
 const customersRouter = require('./routes/customers');
 const dashboardRouter = require('./routes/dashboard');
+const doctorsRouter = require('./routes/doctors');
 const importsRouter = require('./routes/imports');
 const productsRouter = require('./routes/products');
 const reportsRouter = require('./routes/reports');
 const salesRouter = require('./routes/sales');
+const sponsorshipsRouter = require('./routes/sponsorships');
 
 const app = express();
 const frontendOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:5173';
@@ -27,10 +29,12 @@ app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/sales', salesRouter);
 app.use('/api/customers', customersRouter);
+app.use('/api/doctors', doctorsRouter);
 app.use('/api/products', productsRouter);
 app.use('/api/dashboard', dashboardRouter);
 app.use('/api/reports', reportsRouter);
 app.use('/api/imports', importsRouter);
+app.use('/api/sponsorships', sponsorshipsRouter);
 
 app.get('/api/health', async (req, res) => {
   try {

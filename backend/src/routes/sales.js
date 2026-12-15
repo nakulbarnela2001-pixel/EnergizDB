@@ -1,8 +1,23 @@
 const express = require('express');
 const pool = require('../config/database');
 const { httpError, parseDateParameter, parseInteger } = require('../utils/http');
+const { createSalesCsv, createSalesWorkbook } = require('../services/sales-export');
 
 const router = express.Router();
+const maxPrintReportRows = 5000;
+
+const salesRowQuery = `SELECT st.transaction_id, st.import_batch_id, c.customer_id, c.display_name AS medical_name,
+                              p.product_id, p.display_name AS product_name, st.company, st.company_code,
+                              st.customer_address, st.area,
+                              DATE_FORMAT(st.voucher_date, '%Y-%m-%d') AS voucher_date,
+                              st.voucher_number, st.voucher_type, st.pack, st.batch_number,
+                              DATE_FORMAT(st.expiry_date, '%Y-%m-%d') AS expiry_date, st.quantity,
+                              st.scheme_quantity, st.scheme_discount, st.tax_percent, st.discount_value,
+                              st.discount_type, st.mrp, st.rate, st.amount, st.discount_percent,
+                              st.source_page, st.source_row_number
+                       FROM sales_transactions st
+                       JOIN customers c ON c.customer_id = st.customer_id
+                       JOIN products p ON p.product_id = st.product_id`;
 
 function buildSalesFilters(query) {
   const conditions = [];
@@ -12,6 +27,9 @@ function buildSalesFilters(query) {
     ['medicalName', 'c.display_name'],
     ['productName', 'p.display_name'],
     ['voucherNumber', 'st.voucher_number'],
+    ['voucherType', 'st.voucher_type'],
+    ['pack', 'st.pack'],
+    ['batchNumber', 'st.batch_number'],
     ['company', 'st.company']
   ]) {
     if (query[parameter] !== undefined && String(query[parameter]).trim()) {
@@ -66,6 +84,77 @@ function buildSalesFilters(query) {
   };
 }
 
+router.get('/export', async (req, res, next) => {
+  try {
+    const filters = buildSalesFilters(req.query);
+    const [rows] = await pool.execute(
+      `${salesRowQuery}
+       ${filters.sql}
+       ORDER BY st.voucher_date DESC, st.transaction_id DESC`,
+      filters.parameters
+    );
+    const workbook = createSalesWorkbook(rows);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="sales-records.xlsx"');
+    res.setHeader('X-Export-Record-Count', String(rows.length));
+    res.send(workbook);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/report', async (req, res, next) => {
+  try {
+    const filters = buildSalesFilters(req.query);
+    const [[summary]] = await pool.execute(
+      `SELECT COUNT(*) AS total, COALESCE(SUM(st.amount), 0) AS total_amount
+       FROM sales_transactions st
+       JOIN customers c ON c.customer_id = st.customer_id
+       JOIN products p ON p.product_id = st.product_id
+       ${filters.sql}`,
+      filters.parameters
+    );
+    if (Number(summary.total) > maxPrintReportRows) {
+      throw httpError(413, `Print/PDF reports are limited to ${maxPrintReportRows} matching transactions. Use Excel or CSV for larger exports.`);
+    }
+    const [rows] = await pool.execute(
+      `${salesRowQuery}
+       ${filters.sql}
+       ORDER BY st.voucher_date DESC, st.transaction_id DESC
+       LIMIT ?`,
+      [...filters.parameters, maxPrintReportRows + 1]
+    );
+    if (rows.length > maxPrintReportRows) {
+      throw httpError(413, `Print/PDF reports are limited to ${maxPrintReportRows} matching transactions. Use Excel or CSV for larger exports.`);
+    }
+    res.json({
+      data: rows,
+      summary: { total: summary.total, totalAmount: summary.total_amount }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/export.csv', async (req, res, next) => {
+  try {
+    const filters = buildSalesFilters(req.query);
+    const [rows] = await pool.execute(
+      `${salesRowQuery}
+       ${filters.sql}
+       ORDER BY st.voucher_date DESC, st.transaction_id DESC`,
+      filters.parameters
+    );
+    const csv = createSalesCsv(rows);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="sales-records.csv"');
+    res.setHeader('X-Export-Record-Count', String(rows.length));
+    res.send(csv);
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get('/', async (req, res, next) => {
   try {
     const page = parseInteger(req.query.page, 'page', { fallback: 1 });
@@ -74,20 +163,15 @@ router.get('/', async (req, res, next) => {
     if (!Number.isSafeInteger(offset)) throw httpError(400, 'page is too large.');
     const filters = buildSalesFilters(req.query);
     const [countRows] = await pool.execute(
-      `SELECT COUNT(*) AS total FROM sales_transactions st
+      `SELECT COUNT(*) AS total, COALESCE(SUM(st.amount), 0) AS total_amount
+       FROM sales_transactions st
        JOIN customers c ON c.customer_id = st.customer_id
        JOIN products p ON p.product_id = st.product_id
        ${filters.sql}`,
       filters.parameters
     );
     const [rows] = await pool.execute(
-      `SELECT st.transaction_id, st.import_batch_id, c.customer_id, c.display_name AS medical_name,
-              p.product_id, p.display_name AS product_name, st.company, st.voucher_date,
-              st.voucher_number, st.quantity, st.scheme_quantity, st.scheme_discount, st.amount,
-              st.source_page, st.source_row_number
-       FROM sales_transactions st
-       JOIN customers c ON c.customer_id = st.customer_id
-       JOIN products p ON p.product_id = st.product_id
+      `${salesRowQuery}
        ${filters.sql}
        ORDER BY st.voucher_date DESC, st.transaction_id DESC
        LIMIT ? OFFSET ?`,
@@ -95,6 +179,7 @@ router.get('/', async (req, res, next) => {
     );
     res.json({
       data: rows,
+      summary: { totalAmount: countRows[0].total_amount },
       pagination: { page, limit, total: countRows[0].total, pages: Math.ceil(countRows[0].total / limit) }
     });
   } catch (error) {

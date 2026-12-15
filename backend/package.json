@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "db:init": "node src/scripts/init-db.js"
+    "db:init": "node src/scripts/init-db.js",
+    "test": "node --test"
   },
   "dependencies": {
     "@e965/xlsx": "^0.20.3",
@@ -15,8 +16,11 @@
     "csv-parse": "^7.0.3",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "mammoth": "^1.13.1",
     "multer": "^2.5.0",
     "mysql2": "^3.12.0",
-    "pdfjs-dist": "^4.10.38"
+    "parse5": "^8.1.1",
+    "pdfjs-dist": "^4.10.38",
+    "word-extractor": "^1.0.4"
   }
 }
