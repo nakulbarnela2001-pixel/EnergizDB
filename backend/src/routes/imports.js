@@ -1,9 +1,11 @@
 const crypto = require('node:crypto');
 const path = require('node:path');
+const fs = require('node:fs/promises');
 const express = require('express');
 const multer = require('multer');
 const pool = require('../config/database');
-const { extractPdf } = require('../services/pdf-extraction');
+const { auditImport } = require('../services/import-audit');
+const { extractPdf, extractStatementSheets } = require('../services/pdf-extraction');
 const {
   buildMappingOptions,
   buildDatasetFromObjects,
@@ -18,8 +20,10 @@ const normalizeName = require('../utils/normalize-name');
 
 const router = express.Router();
 const previews = new Map();
+const filesBeingSaved = new Set();
 const previewLifetimeMs = 30 * 60 * 1000;
 const previewPageSize = 25;
+const originalsDir = path.join(__dirname, '../../uploads');
 const salesTransactionColumns = [
   'import_batch_id', 'customer_id', 'product_id', 'company', 'company_code',
   'customer_address', 'area', 'voucher_date', 'voucher_number', 'voucher_type',
@@ -90,6 +94,7 @@ function isSalesMapping(options) {
 
 function canImportSales(mode, extraction) {
   return mode === 'sales' &&
+    !extraction.totalMismatch &&
     extraction.invalidRowCount === 0 &&
     (extraction.reconciliationDifference === null || extraction.reconciliationDifference === 0);
 }
@@ -143,7 +148,7 @@ router.post('/preview', upload.fields([
     const fileSha256 = crypto.createHash('sha256').update(file.buffer).digest('hex');
     const [existing] = await pool.execute(
       `SELECT import_batch_id, original_filename, created_at
-       FROM import_batches WHERE file_sha256 = ? LIMIT 1`,
+       FROM import_batches WHERE file_sha256 = ? AND status = 'committed' LIMIT 1`,
       [fileSha256]
     );
     if (existing.length) {
@@ -152,6 +157,10 @@ router.post('/preview', upload.fields([
         existingImport: existing[0]
       });
     }
+
+    // Keep the untouched upload for auditing, named by its fingerprint.
+    await fs.mkdir(originalsDir, { recursive: true });
+    await fs.writeFile(path.join(originalsDir, `${fileSha256}${extension}`), file.buffer);
 
     let extraction;
     let tabularData = null;
@@ -171,9 +180,17 @@ router.post('/preview', upload.fields([
         } else {
           tabularData = parseTabularFile(file.buffer, extension);
         }
-        tabularOptions = buildMappingOptions(tabularData);
-        dataset = buildDatasetFromSheet(tabularData, tabularOptions);
-        if (isSalesMapping(tabularOptions)) {
+        const statement = extractStatementSheets(tabularData);
+        if (!statement) tabularOptions = buildMappingOptions(tabularData);
+        dataset = statement
+          ? buildDatasetFromObjects(statement.rows)
+          : buildDatasetFromSheet(tabularData, tabularOptions);
+        if (statement) {
+          // A recognised statement needs no manual column mapping.
+          extraction = { ...statement, fileSha256 };
+          tabularData = null;
+          mode = 'sales';
+        } else if (isSalesMapping(tabularOptions)) {
           extraction = extractTabularRows(tabularData, tabularOptions, fileSha256);
           mode = 'sales';
         } else {
@@ -189,6 +206,8 @@ router.post('/preview', upload.fields([
     if (extraction.parsedRowCount === 0 || !dataset.rowCount) {
       throw httpError(422, 'No transaction rows were found in this file. Check the selected worksheet and header row.');
     }
+
+    extraction.audit = auditImport({ extraction, sheets: tabularData, options: tabularOptions, mode });
 
     const previewToken = crypto.randomUUID();
     const preview = {
@@ -255,6 +274,7 @@ router.post('/:token/mapping', express.json({ limit: '32kb' }), (req, res, next)
     preview.extraction = extraction;
     preview.dataset = dataset;
     preview.mode = mode;
+    extraction.audit = auditImport({ extraction, sheets: preview.tabularData, options: tabularOptions, mode });
     preview.salesImportEligible = canImportSales(mode, extraction);
     res.json(previewResponse(preview, req.params.token));
   } catch (error) {
@@ -303,6 +323,24 @@ router.post('/:token/confirm', async (req, res, next) => {
     return next(httpError(404, 'Preview expired. Upload the file again to create a new preview.'));
   }
   if (preview.committing) return next(httpError(409, 'This import is already being saved.'));
+  if (preview.extraction.audit?.errors.length) {
+    return next(httpError(422, `Nothing was saved. ${preview.extraction.audit.errors.join(' ')}`));
+  }
+  // Printed totals disagree: save only on the user's explicit acceptance.
+  if (preview.extraction.totalMismatch && req.body?.acceptDifference === true &&
+      preview.extraction.invalidRowCount === 0) {
+    preview.salesImportEligible = true;
+  }
+  // Silently saving a file without its sales is worse than refusing it.
+  if (preview.mode === 'sales' && !preview.salesImportEligible) {
+    const bad = preview.extraction.rows.filter((row) => row.errors.length).slice(0, 5)
+      .map((row) => `row ${row.sourceRowNumber}: ${row.errors.join(' ')}`);
+    const difference = preview.extraction.reconciliationDifference;
+    if (difference) bad.push(`rows differ from the printed total by ${difference}`);
+    return next(httpError(422, `Nothing was saved. Fix these first - ${bad.join('; ')}`));
+  }
+  if (filesBeingSaved.has(preview.fileSha256)) return next(httpError(409, 'This file is already being saved.'));
+  filesBeingSaved.add(preview.fileSha256);
   preview.committing = true;
   let connection;
   let batchId = null;
@@ -317,6 +355,21 @@ router.post('/:token/confirm', async (req, res, next) => {
     }
 
     connection = await pool.getConnection();
+
+    // Remove leftovers of a save that was interrupted (crash or restart) for this file.
+    const [stale] = await connection.execute(
+      `SELECT b.import_batch_id AS id, d.table_name AS tableName FROM import_batches b
+       LEFT JOIN import_datasets d ON d.import_batch_id = b.import_batch_id
+       WHERE b.file_sha256 = ? AND b.status <> 'committed'`,
+      [preview.fileSha256]
+    );
+    for (const item of stale) {
+      for (const table of ['sales_transactions', 'import_datasets', 'import_batches']) {
+        await connection.execute(`DELETE FROM ${table} WHERE import_batch_id = ?`, [item.id]);
+      }
+      if (item.tableName) await connection.query(`DROP TABLE IF EXISTS ${quoteDynamicIdentifier(item.tableName)}`);
+    }
+
     await connection.beginTransaction();
 
     const [duplicateRows] = await connection.execute(
@@ -341,8 +394,8 @@ router.post('/:token/confirm', async (req, res, next) => {
         preview.fileSha256,
         extraction.reportPeriodStart,
         extraction.reportPeriodEnd,
-        stockistName,
-        headquarters,
+        stockistName ?? extraction.stockistName ?? null,
+        headquarters ?? extraction.headquarters ?? null,
         extraction.parsedRowCount,
         extraction.validRowCount,
         extraction.invalidRowCount,
@@ -421,10 +474,28 @@ router.post('/:token/confirm', async (req, res, next) => {
 
     if (preview.salesImportEligible) {
       let salesBatch = [];
+      const skippedDuplicates = [];
       for (const row of extraction.rows) {
         if (row.errors.length) continue;
         const customerId = await resolveEntity('customers', customerIds, row.customerName);
         const productId = await resolveEntity('products', productIds, row.productName);
+        // The same invoice line from an earlier upload (e.g. a re-exported file) is a duplicate.
+        const [repeated] = await connection.execute(
+          `SELECT import_batch_id FROM sales_transactions
+           WHERE import_batch_id <> ? AND customer_id = ? AND product_id = ?
+             AND voucher_date <=> ? AND voucher_number <=> ? AND batch_number <=> ?
+             AND quantity <=> ? AND scheme_quantity <=> ? AND amount <=> ? LIMIT 1`,
+          [batchId, customerId, productId, row.voucherDate, row.voucherNumber, row.batchNumber,
+            row.quantity, row.schemeQuantity, row.amount]
+        );
+        if (repeated.length) {
+          // Already saved by an earlier import: leave it out, keep everything else, and report it.
+          skippedDuplicates.push({
+            sourceRow: row.sourceRowNumber, customer: row.customerName, invoice: row.voucherNumber,
+            product: row.productName, amount: row.amount, savedInImport: repeated[0].import_batch_id
+          });
+          continue;
+        }
         salesBatch.push([
           batchId, customerId, productId, row.company, row.companyCode,
           row.address, row.area, row.voucherDate, row.voucherNumber, row.voucherType,
@@ -439,6 +510,14 @@ router.post('/:token/confirm', async (req, res, next) => {
         }
       }
       if (salesBatch.length) await insertSalesTransactionBatch(connection, salesBatch);
+      if (skippedDuplicates.length) {
+        if (skippedDuplicates.length === extraction.validRowCount) {
+          throw httpError(409, 'Every row of this file was already saved by earlier imports. Nothing was saved.');
+        }
+        await connection.execute('UPDATE import_batches SET valid_row_count = ? WHERE import_batch_id = ?',
+          [extraction.validRowCount - skippedDuplicates.length, batchId]);
+      }
+      preview.skippedDuplicates = skippedDuplicates;
     }
 
     await connection.execute(
@@ -453,7 +532,8 @@ router.post('/:token/confirm', async (req, res, next) => {
       message: 'Import saved successfully.',
       importBatchId: batchId,
       importedRows: preview.dataset.rowCount,
-      importedSalesRows: preview.salesImportEligible ? extraction.validRowCount : 0,
+      importedSalesRows: preview.salesImportEligible ? extraction.validRowCount - (preview.skippedDuplicates?.length || 0) : 0,
+      skippedDuplicates: preview.skippedDuplicates || [],
       datasetColumns: preview.dataset.columns.length,
       printedReportTotal: extraction.printedReportTotal,
       parsedAmountTotal: extraction.parsedAmountTotal,
@@ -487,6 +567,7 @@ router.post('/:token/confirm', async (req, res, next) => {
     preview.committing = false;
     next(error);
   } finally {
+    filesBeingSaved.delete(preview.fileSha256);
     if (connection) connection.release();
   }
 });
@@ -515,6 +596,36 @@ router.patch('/:batchId/metadata', async (req, res, next) => {
     res.json({ importBatchId: batchId, stockistName, headquarters });
   } catch (error) {
     next(error);
+  }
+});
+
+// Deletes one statement completely: its sales records, its per-upload table and its history line.
+// The original uploaded file in backend/uploads is kept for auditing.
+router.delete('/:batchId', async (req, res, next) => {
+  let connection;
+  try {
+    const batchId = parseInteger(req.params.batchId, 'batchId');
+    connection = await pool.getConnection();
+    const [[batch]] = await connection.execute(
+      `SELECT b.import_batch_id AS id, b.original_filename AS filename, d.table_name AS tableName,
+              (SELECT COUNT(*) FROM sales_transactions s WHERE s.import_batch_id = b.import_batch_id) AS salesRows
+       FROM import_batches b LEFT JOIN import_datasets d ON d.import_batch_id = b.import_batch_id
+       WHERE b.import_batch_id = ?`,
+      [batchId]
+    );
+    if (!batch) throw httpError(404, 'Import was not found.');
+    await connection.beginTransaction();
+    for (const table of ['sales_transactions', 'import_datasets', 'import_batches']) {
+      await connection.execute(`DELETE FROM ${table} WHERE import_batch_id = ?`, [batchId]);
+    }
+    await connection.commit();
+    if (batch.tableName) await connection.query(`DROP TABLE IF EXISTS ${quoteDynamicIdentifier(batch.tableName)}`);
+    res.json({ deletedImportId: batchId, filename: batch.filename, deletedSalesRows: Number(batch.salesRows) });
+  } catch (error) {
+    if (connection) await connection.rollback().catch(() => {});
+    next(error);
+  } finally {
+    connection?.release();
   }
 });
 

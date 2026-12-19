@@ -28,7 +28,9 @@ const salesExportColumns = [
   'amount',
   'discount_percent',
   'source_page',
-  'source_row_number'
+  'source_row_number',
+  'stockist_name',
+  'headquarters'
 ];
 
 const maxDataRowsPerSheet = 1048575;
@@ -43,7 +45,9 @@ const salesTextColumns = new Set([
   'voucher_type',
   'pack',
   'batch_number',
-  'discount_type'
+  'discount_type',
+  'stockist_name',
+  'headquarters'
 ]);
 
 function csvCell(value, column) {

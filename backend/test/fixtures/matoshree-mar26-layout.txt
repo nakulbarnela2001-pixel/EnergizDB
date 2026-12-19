@@ -1,0 +1,132 @@
+                                               MATOSHREE ENTERPRISES
+
+                                C/O BAHETI HOSPITAL, OPP. NANA NANI PARK,, LATUR
+
+Itemwise-Billwise : ENERGIZE PHARMACEUTICAL (P)LTD : 01/03/2026 To 31/03/2026                     Page : 1
+Bill No.    Date      Name of Customer              Place            Batch          Qty    Free     Value
+
+   ARTHRASPAZ-4 TAB                      10T
+AR-39475    09/03    AROGYA AMRUT MEDICAL & GEN.STR
+                                                 D.AMB.RD LATUR
+                                                              CUM02ADA             10.0     2.0   1728.60
+AR-39656    10/03    SHRI BALAJI MEDICAL HALL    D-G LATUR    CUM02ADA              2.0      -     345.72
+AR-40839    23/03    THE SPINE PHARMA            TILAK NAGAR LATUR
+                                                              CUM03ADA             13.0    10.0   2247.18
+AR-40839    23/03    THE SPINE PHARMA            TILAK NAGAR LATUR
+                                                              CUM02ADA             37.0      -    6395.82
+AR-41066    26/03    AROGYA AMRUT MEDICAL & GEN.STR
+                                                 D.AMB.RD LATUR
+                                                              CUM01ADA             10.0     2.0   1728.60
+AR-41415    30/03    SHRI BALAJI MEDICAL HALL    D-G LATUR    CUM03ADA              3.0      -     518.58
+            Total for      ARTHRASPAZ-4 TAB                     10T                75.0    14.0   12964.50
+
+
+   AXAGIC GEL 30GM                       30GM
+AC-05691    03/03 C-SHRI MANGAL MEDICAL & GEN BARSHI
+                                              STRS    RD. LATUR
+                                                            CUM01AHA                2.0      -     341.42
+AC-05959    20/03 C-SHREE GANESH MEDICAL AND GEN
+                                              BARSHI
+                                                 STORRD. LATUR
+                                                            CUM01AHA                5.0      -     853.55
+AR-41271    27/03 SURYA MEDICAL & SURG. DISTRIBUTOR
+                                              NILANGA       CUM01AHA               30.0     6.0   5121.30
+            Total for      AXAGIC GEL 30GM                      30GM               37.0     6.0    6316.27
+
+
+   BONULTRA 60K CAP - 8C                 8C
+AR-40443    18/03 THE SPINE PHARMA                  TILAK NAGAR LATUR
+                                                                 CUM01AIA          25.0     5.0   4923.25
+            Total for      BONULTRA 60K CAP - 8C                8C                 25.0     5.0    4923.25
+
+
+   BONULTRA TAB - 10T                    10T
+BD-00117    23/03 STOCK ADJUSTMENT                  LATUR            CUM01ACA       7.0     -     1210.02
+            Total for      BONULTRA TAB - 10T                   10T                 7.0     -      1210.02
+
+
+   BONULTRA-PLUS CAP                     10C
+BD-00117    23/03 STOCK ADJUSTMENT                  LATUR            CD-241828      7.0     -     1235.01
+BD-00117    23/03 STOCK ADJUSTMENT                  LATUR            CD-252031      7.0     -     1299.97
+            Total for      BONULTRA-PLUS CAP                    10C                14.0     -      2534.98
+
+
+   COLLESTA PRO CAP                      10C
+AR-39797    11/03 CHAPSI SONS                       LATUR-G          CF-250055      1.0     -      562.71
+AR-40260    16/03 SHRI BALAJI MEDICAL HALL          D-G LATUR        CF-250055      1.0     -      562.71
+            Total for      COLLESTA PRO CAP                     10C                 2.0     -      1125.42
+
+
+   COLLESTA SACHET 12G                   12G
+AR-38630    01/03    GILADA MEDICALS                D-G LATUR    FGP25065           5.0      -     369.50
+AR-39235    06/03    CHAPSI SONS                    LATUR-G      FGP25065          14.0      -    1034.60
+AR-39972    13/03    THE SPINE PHARMA               TILAK NAGAR LATUR
+                                                                 FGP25065          50.0    10.0   3695.00
+AR-40405    17/03    THE SPINE PHARMA               TILAK NAGAR LATUR
+                                                                 FGP25065          45.0     9.0   3325.50
+            Total for      COLLESTA SACHET 12G                  12G                114.0   19.0    8424.60
+
+
+   FLAMIZ-ACE CAP                        10C
+AR-40996    25/03 AROGYA AMRUT MEDICAL & GEN.STR
+                                              D.AMB.RD LATUR
+                                                           CUM01AGA                 5.0     1.0    535.70
+            Total for      FLAMIZ-ACE CAP                       10C                 5.0     1.0     535.70
+
+
+   FRACOZ TAB                            10T
+BD-00117    23/03 STOCK ADJUSTMENT                  LATUR            FTB25653       3.0     -      482.04
+                                               MATOSHREE ENTERPRISES
+
+                                C/O BAHETI HOSPITAL, OPP. NANA NANI PARK,, LATUR
+
+Itemwise-Billwise : ENERGIZE PHARMACEUTICAL (P)LTD : 01/03/2026 To 31/03/2026                    Page : 2
+Bill No.    Date      Name of Customer              Place       Batch              Qty    Free     Value
+
+            Total for      FRACOZ TAB                         10T                  3.0     -       482.04
+
+
+   FULLEST GOLD - 10C                    10C
+AR-39037    04/03   CITYCARE PHARMACY LLP       D.TILAK NAGARCD-250532C
+                                                              LATUR                 1.0     -     164.29
+AR-39354    07/03   SARDA MEDICAL & GENRAL STORES
+                                                D-G LATUR    CD-250532C            25.0    5.0   4107.25
+AR-40293    16/03   CHAPSI SONS                 LATUR-G      CD-250532C             4.0     -     657.16
+AC-05957    20/03   C-BANKAT AUSHADHALAY        LATUR-G      CD-250532C             2.0     -     328.58
+AR-40820    23/03   ADITYA MEDICAL AND GENERAL STORES
+                                                D-G LATUR    CD-250532C             3.0     -     492.87
+AR-40906    24/03   CITYCARE PHARMACY LLP       D.TILAK NAGARCD-250532C
+                                                              LATUR                 4.0     -     657.16
+            Total for      FULLEST GOLD - 10C                 10C                  39.0    5.0    6407.31
+
+
+   PREGAWELL TAB                         10T
+AR-41128    26/03 GURU MAULI MEDICAL & GEN STORE
+                                              LATUR-G           PZ15AH03           10.0    2.0   1592.90
+            Total for      PREGAWELL TAB                      10T                  10.0    2.0    1592.90
+
+
+   PREGAWELL-NT TAB                      10T
+AC-05707    04/03   SK MEDICAL                      BARSHI RD. LATUR
+                                                                 CUM02ABA          10.0    2.0   1995.70
+AR-39234    06/03   VEDANT MEDICAL SHOPPEE          D.TILAK NAGARCUM02ABA
+                                                                   LATUR            5.0    1.0    997.85
+AR-40037    13/03   NEW SHREE SHIDDHI MEDICO        D.AMB.RD LATUR
+                                                                 CUM02ABA          10.0    2.0   1995.70
+AR-40367    17/03   VEDANT MEDICAL SHOPPEE          D.TILAK NAGARCUM02ABA
+                                                                   LATUR            5.0    1.0    997.85
+BD-00117    23/03   STOCK ADJUSTMENT                LATUR        CUM02ABA           2.0     -     399.14
+AC-06032    26/03   SK MEDICAL                      BARSHI RD. LATUR
+                                                                 CUM02ABA          10.0    2.0   1995.70
+            Total for      PREGAWELL-NT TAB                   10T                  42.0    8.0    8381.94
+
+
+   TOPENZO TAB                           10T
+AR-39152    05/03 SAKSHI MEDICAL STORES             UDGIR       CUM01AEA           25.0   5.0    4410.75
+AR-40575    19/03 SAKSHI MEDICAL STORES             UDGIR       CUM01AEA           10.0   1.0    1764.30
+AR-40575    19/03 SAKSHI MEDICAL STORES             UDGIR       CUM02AEA             -    1.0        -
+            Total for      TOPENZO TAB                        10T                  35.0   7.0     6175.05
+
+
+            Grand Total                                                                          61073.98
+

@@ -14,10 +14,12 @@ const salesRowQuery = `SELECT st.transaction_id, st.import_batch_id, c.customer_
                               DATE_FORMAT(st.expiry_date, '%Y-%m-%d') AS expiry_date, st.quantity,
                               st.scheme_quantity, st.scheme_discount, st.tax_percent, st.discount_value,
                               st.discount_type, st.mrp, st.rate, st.amount, st.discount_percent,
-                              st.source_page, st.source_row_number
+                              st.source_page, st.source_row_number,
+                              ibm.stockist_name, ibm.headquarters
                        FROM sales_transactions st
                        JOIN customers c ON c.customer_id = st.customer_id
-                       JOIN products p ON p.product_id = st.product_id`;
+                       JOIN products p ON p.product_id = st.product_id
+                       LEFT JOIN import_batches ibm ON ibm.import_batch_id = st.import_batch_id`;
 
 function buildSalesFilters(query) {
   const conditions = [];
@@ -38,8 +40,17 @@ function buildSalesFilters(query) {
     }
   }
 
-  const month = query.month === undefined ? null : parseInteger(query.month, 'month', { min: 1, max: 12 });
-  const year = query.year === undefined ? null : parseInteger(query.year, 'year', { min: 1900, max: 9999 });
+  // Stockist and HQ are stored on the import that each sale came from.
+  for (const [parameter, column] of [['stockistName', 'stockist_name'], ['headquarters', 'headquarters']]) {
+    if (query[parameter] !== undefined && String(query[parameter]).trim()) {
+      conditions.push(`EXISTS (SELECT 1 FROM import_batches ib
+        WHERE ib.import_batch_id = st.import_batch_id AND TRIM(ib.${column}) = ?)`);
+      parameters.push(String(query[parameter]).trim());
+    }
+  }
+
+  const month = !query.month ? null : parseInteger(query.month, 'month', { min: 1, max: 12 });
+  const year = !query.year ? null : parseInteger(query.year, 'year', { min: 1900, max: 9999 });
   if (month && year) {
     const start = `${year}-${String(month).padStart(2, '0')}-01`;
     const endDate = new Date(Date.UTC(year, month, 1));
@@ -150,6 +161,21 @@ router.get('/export.csv', async (req, res, next) => {
     res.setHeader('Content-Disposition', 'attachment; filename="sales-records.csv"');
     res.setHeader('X-Export-Record-Count', String(rows.length));
     res.send(csv);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/filter-options', async (req, res, next) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT DISTINCT TRIM(ib.stockist_name) AS stockist, TRIM(ib.headquarters) AS hq
+       FROM import_batches ib
+       WHERE EXISTS (SELECT 1 FROM sales_transactions st WHERE st.import_batch_id = ib.import_batch_id)`
+    );
+    const unique = (key) => [...new Set(rows.map((row) => row[key]).filter(Boolean))]
+      .sort((left, right) => left.localeCompare(right));
+    res.json({ stockists: unique('stockist'), headquarters: unique('hq') });
   } catch (error) {
     next(error);
   }

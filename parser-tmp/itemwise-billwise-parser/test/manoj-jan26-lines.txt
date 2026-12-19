@@ -1,0 +1,98 @@
+                                          MANOJ MEDICAL & GEN STORES
+
+                                  D1/3530/4,MAHESHWARI HEIGHTS,DAVA BAZAR, LATUR
+Itemwise-Billwise : ENERGIZE PHARMACEUTICLAS PVT L : 01/01/2026 To 31/01/2026                               Page : 1
+Bill No.    Bill    Product Name                 Packing Batch                  Qty Free           Rate        Value
+            Date
+  LATUR
+  AROGYA AMRUT MEDICAL & GEN.STORES
+RMM20018    22/01   FLAMIZ-ACE                   10 S     CUM01AGA              10       2        107.14     1071.40
+RMM20530    30/01   ARTHRASPAZ-4                 10S      CUM01ADA              10       2        172.86     1728.60
+RMM20530    30/01   BONULTRA TAB                 10S      CUM03ACA               1       2        189.71      189.71
+RMM20530    30/01   BONULTRA TAB                 10S      CUM02ACA               9                172.86     1555.74
+                                          Total for     AROGYA AMRUT MEDICAL & GEN.STORES                  4,545.45
+  GURUMAULI MEDICAL AND GEN. STORES
+RMM19318    12/01   BONULTRA-D3                  10S      CUM01AKA              25       5        126.43     3160.75
+RMM19566    15/01   BONULTRA-60K                 8 S      CUM01AIA              10       2        196.93     1969.30
+RMM19790    19/01   BONULTRA-D3                  10S      CUM01AKA              10       2        126.43     1264.30
+RMM19929    21/01   BONULTRA-D3                  10S      CUM01AKA              10       2        126.43     1264.30
+RMM20135    23/01   BONULTRA-D3                  10S      CUM01AKA              25       5        126.43     3160.75
+RMM20135    23/01   PREGAWELL TAB 10S            10S      CUM01AMA              10       2        159.29     1592.90
+RMM20462    29/01   BONULTRA-D3                  10S      CUM01AKA              25       5        126.43     3160.75
+                                          Total for     GURUMAULI MEDICAL AND GEN. STORES                  15,573.05
+  HUDGE MEDICAL AND GENERAL STORES. L
+RMM19952    21/01   COLLESTA SACHET              10S      FGP25065              14                73.90      1034.60
+                                          Total for     HUDGE MEDICAL AND GENERAL STORES. L                1,034.60
+  LATUR MEDISTORE
+RMM19012    06/01   FULLEST GOLD CAP             10S      CD-250532C             2                164.29      328.58
+                                          Total for     LATUR MEDISTORE                                      328.58
+  PERL MEDICAL AND GENERAL STORES. LA
+RMM20531    30/01   TOPENZO PLUS                 10S      CUM01AJA              10       2        202.86     2028.60
+                                          Total for     PERL MEDICAL AND GENERAL STORES. LA                2,028.60
+  PRIYA MEDICAL & GEN STORES,LATUR
+RMM18564    01/01   PREGAWELL TAB 10S            10S      CUM01AMA              10       1        159.29     1592.90
+RMM19094    08/01   PREGAWELL TAB 10S            10S      CUM01AMA              10       1        159.29     1592.90
+RMM20079    23/01   PREGAWELL TAB 10S            10S      CUM01AMA              10       1        159.29     1592.90
+                                          Total for     PRIYA MEDICAL & GEN STORES,LATUR                   4,778.70
+  SARDA MEDICAL & GENERAL STORES
+RMM18817    03/01   FULLEST GOLD CAP             10S      CD-250532C            50      10        164.29     8214.50
+RMM19266    10/01   FULLEST GOLD CAP             10S      CD-250532C            50      10        164.29     8214.50
+RMM19266    10/01   DEFLAGIC-6 TAB               10S      GHW01AAA              50      10        122.14     6107.00
+RMM19266    10/01   FRACOZ-CQ                    10S      ACP24064              25       5        108.57     2714.25
+RMM20000    22/01   DEFLAGIC-6 TAB               10S      GHW01AAA              50      10        122.14     6107.00
+RMM20000    22/01   FULLEST GOLD CAP             10S      CD-250532C            50      10        164.29     8214.50
+RMM20624    31/01   DEFLAGIC-6 TAB               10S      GHW01AAA              10       2        122.14     1221.40
+RMM20624    31/01   FULLEST GOLD CAP             10S      CD-250532C            25       5        164.29     4107.25
+                                          Total for     SARDA MEDICAL & GENERAL STORES                     44,900.40
+  SHREE HARIHAR MEDICAL
+RMM19101    08/01   DEFLAGIC-6 TAB               10S      GHW01AAA              25       5        122.14     3053.50
+RMM19101    08/01   AXAGIC-GEL                   30GM     PZ15AN01              10       2        170.71     1707.10
+RMM20044    22/01   FRACOZ                       10       FTB25653              25       5        160.68     4017.00
+RMM20044    22/01   AXAGIC-GEL                   30GM     PZ15AN01              10       2        170.71     1707.10
+                                          Total for     SHREE HARIHAR MEDICAL                              10,484.70
+  SHREE MEDICAL AND GEN STORES,      12
+RMM20529    30/01   BONULTRA-D3                  10S      CUM01AKA              10       2        126.43     1264.30
+RMM20529    30/01   POLMAZ                       10S      ENP250201             20       4        120.00     2400.00
+                                          Total for     SHREE MEDICAL AND GEN STORES,        12            3,664.30
+  SHRI DATT AUSHADHALAY,LATUR
+UPI02598    03/01   FULLEST GOLD CAP             10S      CD-250532C             1                164.29      164.29
+                                         MANOJ MEDICAL & GEN STORES
+
+                                  D1/3530/4,MAHESHWARI HEIGHTS,DAVA BAZAR, LATUR
+Itemwise-Billwise : ENERGIZE PHARMACEUTICLAS PVT L : 01/01/2026 To 31/01/2026                            Page : 2
+Bill No.    Bill     Product Name                Packing Batch                   Qty Free       Rate        Value
+            Date
+
+                                         Total for      SHRI DATT AUSHADHALAY,LATUR                        164.29
+  SHRIBALAJI MEDICAL HALL
+RMM18764    03/01    FULLEST GOLD CAP            10S      CD-250532C              10       1   164.29     1642.90
+                                         Total for      SHRIBALAJI MEDICAL HALL                          1,642.90
+  SNEHA MEDICAL & GEN STORES
+UPI02625    06/01    AXAGIC-GEL                  30GM     PZ15AN01                10       2   170.71     1707.10
+UPI02839    23/01    AXAGIC-GEL                  30GM     PZ15AN01                10       2   170.71     1707.10
+                                         Total for      SNEHA MEDICAL & GEN STORES                       3,414.20
+  SUHANA MEDICALS.          LATUR
+RMM18608    01/01    FULLEST GOLD CAP            10S      CD-250532C              10       1   164.29     1642.90
+RMM19304    12/01    FULLEST GOLD CAP            10S      CD-250532C              10       1   164.29     1642.90
+                                         Total for      SUHANA MEDICALS.           LATUR                 3,285.80
+  THE SPINE PHARMA
+RMM19398    13/01    COLLESTA SACHET             10S      FGP25065                50   10       73.90     3695.00
+RMM19794    19/01    ARTHRASPAZ-4                10S      CUM02ADA                25    5      172.86     4321.50
+RMM19791    19/01    COLLESTA SACHET             10S      FGP25065               100   20       73.90     7390.00
+RMM20142    24/01    ARTHRASPAZ-4                10S      CUM02ADA                50   10      172.86     8643.00
+RMM20353    27/01    COLLESTA SACHET             10S      FGP25065                12    3       73.90      886.80
+RMM20353    27/01    COLLESTA SACHET             10S      FGP25065                50   10       73.90     3695.00
+RMM20353    27/01    COLLESTA SACHET             10S      FGP25029                 3            73.90      221.70
+                                         Total for      THE SPINE PHARMA                                28,853.00
+  VEDANT MEDICAL SHOPPEE
+RMM20138    24/01    PREGAWELL-NT TAB            10S      CUM01ABA                5        1   181.43      907.15
+                                         Total for      VEDANT MEDICAL SHOPPEE                             907.15
+  WARAD MEDICAL AND GENERAL STORES
+RMM19855    20/01    COLLESTA SACHET             10S      FGP25065                10           73.90       739.00
+                                         Total for      WARAD MEDICAL AND GENERAL STORES                   739.00
+
+                                                        LATUR                                           126344.72
+
+
+                                                                            Grand Total                 126,344.72
+

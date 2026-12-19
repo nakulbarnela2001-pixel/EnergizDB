@@ -281,19 +281,27 @@ function App() {
   }
 
   async function confirmImport() {
-    if (!preview || mappingDirty || !window.confirm(`Save ${preview.dataset.rowCount} rows to a new table in your local database?`)) return
+    const question = preview?.totalMismatch
+      ? `The file's totals do NOT match its rows:\n\n${preview.totalMismatch.join('\n')}\n\nSave the ${preview.dataset.rowCount} listed rows anyway?`
+      : `Save ${preview?.dataset.rowCount} rows to a new table in your local database?`
+    if (!preview || mappingDirty || !window.confirm(question)) return
     setBusy(true)
     setError('')
     setNotice('')
     try {
       const { data } = await api.post(`/imports/${preview.previewToken}/confirm`, {
+        acceptDifference: Boolean(preview.totalMismatch),
         stockistName,
         headquarters,
       }, { timeout: 120000 })
       const salesNotice = data.importedSalesRows
         ? ` ${data.importedSalesRows} rows were also added to Sales records.`
         : ''
-      setNotice(`${data.message} ${data.importedRows} rows were saved in a per-upload table with ${data.datasetColumns} columns.${salesNotice}`)
+      const skipped = data.skippedDuplicates || []
+      const skippedNotice = skipped.length
+        ? ` ${skipped.length} rows (₹${skipped.reduce((sum, item) => sum + Number(item.amount || 0), 0).toFixed(2)}) were already saved earlier and were skipped: ${skipped.slice(0, 5).map((item) => `${item.customer} inv ${item.invoice} (import ${item.savedInImport})`).join('; ')}${skipped.length > 5 ? '…' : ''}.`
+        : ''
+      setNotice(`${data.message} ${data.importedRows} rows were saved in a per-upload table with ${data.datasetColumns} columns.${salesNotice}${skippedNotice}`)
       setPreview(null)
       setMappingDraft(null)
       setMappingDirty(false)
@@ -320,6 +328,25 @@ function App() {
       setBusy(false)
     }
     return true
+  }
+
+  async function deleteImport(row) {
+    const sales = Number(row.imported_sales_row_count) || 0
+    const question = `Delete "${row.original_filename}"?\n\nThis permanently removes its ${sales} sales rows` +
+      `${sales ? ` (${money(row.imported_amount_total)})` : ''}, its saved table and its history line.\nThis cannot be undone.`
+    if (!window.confirm(question)) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const { data } = await api.delete(`/imports/${row.import_batch_id}`)
+      setNotice(`Deleted ${data.filename}: ${data.deletedSalesRows} sales rows removed.`)
+      await Promise.all([refreshHistory(), refreshDashboard()])
+    } catch (requestError) {
+      setError(errorText(requestError))
+    } finally {
+      setBusy(false)
+    }
   }
 
   function goTo(nextPage) {
@@ -418,6 +445,7 @@ function App() {
               onApplyMapping={applyMapping}
               onConfirm={confirmImport}
               onSaveMetadata={saveImportMetadata}
+              onDelete={deleteImport}
               busy={busy}
             />
           )}
@@ -502,7 +530,16 @@ function RankList({ rows, nameKey, amountKey }) {
 }
 
 function SalesPage({ filters, onChange, onSubmit, onExport, onPrint, data, currentPage, setPage, busy }) {
+  const [options, setOptions] = useState({ stockists: [], headquarters: [] })
+  const [optionsError, setOptionsError] = useState(false)
+  useEffect(() => {
+    api.get('/sales/filter-options')
+      .then(({ data: result }) => setOptions(result))
+      .catch(() => setOptionsError(true))
+  }, [])
   const fields = [
+    ['stockistName', 'Stockist', ''],
+    ['headquarters', 'HQ', ''],
     ['medicalName', 'Medical shop', 'e.g. SHIVANSH'],
     ['productName', 'Product', 'e.g. BONULTRA'],
     ['month', 'Month', ''],
@@ -523,7 +560,12 @@ function SalesPage({ filters, onChange, onSubmit, onExport, onPrint, data, curre
         <div className="filter-grid">
           {fields.map(([name, label, placeholder]) => (
             <label key={name}>{label}
-              {name === 'type' ? (
+              {name === 'stockistName' || name === 'headquarters' ? (
+                <select value={filters[name] || ''} onChange={(event) => onChange(name, event.target.value)}>
+                  <option value="">{name === 'stockistName' ? 'All stockists' : 'All HQs'}</option>
+                  {(name === 'stockistName' ? options.stockists : options.headquarters).map((value) => <option value={value} key={value}>{value}</option>)}
+                </select>
+              ) : name === 'type' ? (
                 <select value={filters[name] || ''} onChange={(event) => onChange(name, event.target.value)}>
                   <option value="">All transactions</option><option value="sale">Sales</option><option value="return">Returns</option>
                 </select>
@@ -544,6 +586,7 @@ function SalesPage({ filters, onChange, onSubmit, onExport, onPrint, data, curre
             </label>
           ))}
         </div>
+        {optionsError && <p role="alert">Stockist and HQ lists could not be loaded. Restart the backend and refresh the page.</p>}
         <div className="filter-actions">
           <span>{data.pagination.total} matching transactions</span>
           <div className="filter-buttons">
@@ -578,6 +621,8 @@ function salesPrintDocument(report, filters) {
     <tr>
       <td>${escapeHtml(dateText(row.voucher_date))}</td>
       <td>${escapeHtml(row.voucher_number || '—')}</td>
+      <td>${escapeHtml(row.stockist_name || '—')}</td>
+      <td>${escapeHtml(row.headquarters || '—')}</td>
       <td>${escapeHtml(row.medical_name || '—')}</td>
       <td>${escapeHtml(row.product_name || '—')}</td>
       <td class="numeric">${escapeHtml(row.quantity ?? '—')}</td>
@@ -613,8 +658,8 @@ function salesPrintDocument(report, filters) {
         <p class="meta">Filters: ${filterSummary || 'None'}</p>
         <p class="summary">Net sales: ${escapeHtml(money(report.summary.totalAmount))}</p>
         <table>
-          <thead><tr><th>Date</th><th>Voucher</th><th>Medical shop</th><th>Product</th><th>Quantity</th><th>Net amount</th><th>Import batch</th><th>Source row</th></tr></thead>
-          <tbody>${rows || '<tr><td colspan="8">No matching transactions.</td></tr>'}</tbody>
+          <thead><tr><th>Date</th><th>Voucher</th><th>Stockist</th><th>HQ</th><th>Medical shop</th><th>Product</th><th>Quantity</th><th>Net amount</th><th>Import batch</th><th>Source row</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="10">No matching transactions.</td></tr>'}</tbody>
         </table>
       </body>
     </html>`
@@ -634,6 +679,8 @@ const saleColumns = [
   { key: 'voucher_date', title: 'Date', render: (row) => dateText(row.voucher_date) },
   { key: 'voucher_number', title: 'Voucher' },
   { key: 'voucher_type', title: 'Type' },
+  { key: 'stockist_name', title: 'Stockist', render: (row) => row.stockist_name || '—' },
+  { key: 'headquarters', title: 'HQ', render: (row) => row.headquarters || '—' },
   { key: 'medical_name', title: 'Medical shop' },
   { key: 'customer_address', title: 'Address' },
   { key: 'area', title: 'Area' },
@@ -1200,7 +1247,7 @@ function ImportsPage({
   preview, rows, previewPage, setPreviewPage, history, onUpload,
   stockistName, setStockistName, headquarters, setHeadquarters,
   mappingDraft, mappingDirty, onMappingChange, onApplyMapping, onConfirm,
-  onSaveMetadata, busy,
+  onSaveMetadata, onDelete, busy,
 }) {
   const [historyDrafts, setHistoryDrafts] = useState({})
 
@@ -1353,6 +1400,15 @@ function ImportsPage({
               {mappingDirty && <span className="mapping-notice">Apply your column changes to refresh the preview before saving.</span>}
             </div>
           )}
+          {(preview.audit?.errors.length > 0 || preview.audit?.warnings.length > 0) && (
+            <div role="alert" style={{ marginBottom: 16 }}>
+              <strong>Checks to review before saving</strong>
+              <ul>
+                {preview.audit.errors.map((message) => <li key={message} className="negative">Blocks saving: {message}</li>)}
+                {preview.audit.warnings.map((message) => <li key={message}>{message}</li>)}
+              </ul>
+            </div>
+          )}
           <div className={`validation-grid ${preview.datasetMode ? 'generic-validation-grid' : ''}`}>
             <div><strong>{preview.parsedRowCount}</strong><span>Rows found</span></div>
             <div><strong className={preview.invalidRowCount ? 'negative' : 'positive'}>{preview.validRowCount}</strong><span>Valid rows</span></div>
@@ -1366,7 +1422,13 @@ function ImportsPage({
               Total difference: {money(preview.reconciliationDifference)}
             </div>
           )}
-          {preview.mode === 'sales' && !preview.salesImportEligible && (
+          {preview.totalMismatch && (
+            <div role="alert" style={{ marginBottom: 16 }}>
+              <strong>The file's totals do not match its rows. You can still save the listed rows.</strong>
+              <ul>{preview.totalMismatch.map((message) => <li key={message}>{message}</li>)}</ul>
+            </div>
+          )}
+          {preview.mode === 'sales' && !preview.salesImportEligible && !preview.totalMismatch && (
             <div className="alert error-alert">
               {preview.invalidRowCount > 0
                 ? 'Some rows have missing or invalid sales fields.'
@@ -1420,6 +1482,9 @@ function ImportsPage({
           } },
           { key: 'save_metadata', title: 'Details', render: (row) => (
             <button className="secondary-button metadata-save" disabled={busy} onClick={() => saveMetadata(row)}>Save</button>
+          ) },
+          { key: 'delete_import', title: 'Delete', render: (row) => (
+            <button className="secondary-button" style={{ color: '#a32d2d' }} disabled={busy} onClick={() => onDelete(row)}>Delete</button>
           ) },
           { key: 'dataset_row_count', title: 'Rows saved' },
           { key: 'imported_sales_row_count', title: 'Sales rows' },

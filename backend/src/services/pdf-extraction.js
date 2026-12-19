@@ -5,6 +5,8 @@ const {
   buildPartyWiseReportSheet,
   extractTabularRows
 } = require('./tabular-extraction');
+const { parseStatement } = require('./party-statement');
+const { parseItemwise } = require('./itemwise-statement');
 
 const standardFontDataUrl = `${path.join(
   path.dirname(require.resolve('pdfjs-dist/legacy/build/pdf.mjs')),
@@ -68,8 +70,10 @@ function parseSlashDate(value) {
 }
 
 function parseNumber(value) {
-  if (!NUMBER_PATTERN.test(value)) return null;
-  const number = Number(value);
+  // Accept thousands separators, including Indian grouping (2,25,155.05).
+  const plain = String(value).replace(/,(?=\d{2,3}(?:[,.]|$))/g, '');
+  if (!NUMBER_PATTERN.test(plain)) return null;
+  const number = Number(plain);
   return Number.isFinite(number) ? number : null;
 }
 
@@ -608,6 +612,119 @@ function customerProductPdfReport(rows, buffer) {
   );
 }
 
+// Excel version of the same template: rebuild each row as the text line the PDF would have,
+// taking cells by their column heading so that blank Free / Prod.Dis cells are handled.
+function statementTextFromSheets(sheets) {
+  // Numbers may be real cells or text ("1", "1606.8", "1,606.80", "₹ 160.68", "-").
+  const money = (value) => {
+    const clean = String(value ?? '').replace(/[,₹\s]/g, '');
+    if (clean === '-') return '';
+    return /^-?(\d+\.?\d*|\.\d+)$/.test(clean) ? Number(clean).toFixed(2) : clean;
+  };
+  const day = (value) => {
+    let date;
+    if (value instanceof Date) {
+      // Local midnight, sometimes a few seconds short: move to midday before reading the day.
+      const midday = new Date(value.getTime() + 43200000);
+      date = new Date(Date.UTC(midday.getFullYear(), midday.getMonth(), midday.getDate()));
+    } else if (typeof value === 'number') {
+      date = new Date(Math.round((value - 25569) * 86400000));
+    } else {
+      // Text dates: 31-Jan-26, 31 Jan 2026, 31/01/2026, 31.01.26 (day first) or 2026-01-31.
+      const raw = String(value ?? '').trim();
+      const months = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+      let m = raw.match(/^(\d{4})-(\d\d?)-(\d\d?)/);
+      let parts = m && [+m[1], +m[2], +m[3]];
+      if (!parts && (m = raw.match(/^(\d\d?)[-\/. ](\d\d?|[A-Za-z]{3,9})[-\/. ](\d\d|\d{4})$/))) {
+        const number = /^\d+$/.test(m[2]) ? +m[2] : months.indexOf(m[2].slice(0, 3).toLowerCase()) + 1;
+        parts = [m[3].length === 2 ? 2000 + +m[3] : +m[3], number, +m[1]];
+      }
+      if (parts) date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+      // An impossible or unknown date stays as written, so the line is reported, not guessed.
+      if (!parts || date.getUTCMonth() !== parts[1] - 1 || date.getUTCDate() !== parts[2]) return raw;
+    }
+    const month = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[date.getUTCMonth()];
+    return `${date.getUTCDate()}-${month}-${String(date.getUTCFullYear()).slice(2)}`;
+  };
+  const names = ['code', 'productname', 'pack', 'invser', 'invdmno', 'date', 'batchno', 'qty', 'free', 'rate', 'value', 'proddis'];
+  let columns = null;
+  const lines = [];
+  for (const sheet of sheets) {
+    for (const row of sheet.rows) {
+      const cells = Array.from(row || [], (cell) => String(cell ?? '').trim());
+      const filled = cells.filter(Boolean);
+      // Keep blank rows so line numbers still match the sheet's row numbers.
+      if (!filled.length) { lines.push(''); continue; }
+      const keys = cells.map((cell) => cell.toLowerCase().replace(/[^a-z]/g, ''));
+      const get = (name) => row[columns?.[name]] ?? '';
+      const totalAt = cells.findIndex((cell) => /^(total:?|total value:?|grand total:?)$/i.test(cell));
+      if (keys.includes('code') && keys.includes('productname')) {
+        columns = Object.fromEntries(names.map((name) => [name, keys.indexOf(name)]));
+        lines.push('Code Product Name Pack');
+      } else if (totalAt >= 0) {
+        const numbers = row.slice(totalAt + 1).filter((cell) => String(cell ?? '').trim()).map(money);
+        if (numbers.length === 1) numbers.push('0.00');
+        lines.push(`${cells[totalAt].replace(/:?$/, /value|grand/i.test(cells[totalAt]) ? '' : ':')} ${numbers.join(' ')}`);
+      } else if (columns && /^\d{8}$/.test(String(get('code')).trim())) {
+        const text = ['code', 'productname', 'pack', 'invser', 'invdmno'].map(get);
+        lines.push([...text, day(get('date')), get('batchno'), ...['qty', 'free', 'rate', 'value', 'proddis'].map((name) => money(get(name)))]
+          .map((part) => String(part).trim()).filter(Boolean).join(' '));
+      } else {
+        lines.push(filled.join(' '));
+      }
+    }
+  }
+  return lines.join('\n');
+}
+
+function extractStatementSheets(sheets) {
+  return statementFromText(statementTextFromSheets(sheets));
+}
+
+function customerProductSalesStatement(rows) {
+  return statementFromText(rows.map((row) => displayText(row.items)).join('\n'));
+}
+
+function statementFromText(text) {
+  const itemwise = /^Itemwise-Billwise/m.test(text);
+  if (!itemwise && (!/Customer-Wise Product-Wise Sales/i.test(text) || !/Customer: \[\w+\]/.test(text))) return null;
+
+  const parsed = itemwise ? parseItemwise(text) : parseStatement(text);
+  // Never import a partial statement: any unread line or total mismatch stops the upload.
+  if (parsed.status === 'needs_review') throw new Error(parsed.issues.slice(0, 5).join('; ') || 'No rows were read.');
+
+  const agency = itemwise ? [null, null, parsed.agencyName] : text.match(/Agency : \[(\w+)\] (.+)/);
+  const sheets = buildPartyWiseReportSheet(parsed.rows.map((row) => [
+    row.customerName, row.product, agency?.[2] ?? null, row.date.split('-').reverse().join('-'),
+    row.docNo, row.docType, row.pack, row.batch, row.qty, row.freeQty, row.rate, row.value, null
+  ]), {
+    reportPeriodStart: parsed.periodFrom,
+    reportPeriodEnd: parsed.periodTo,
+    printedReportTotal: parsed.status === 'total_mismatch'
+      ? parsed.grandTotal
+      : Number(parsed.rows.reduce((sum, row) => sum + row.value, 0).toFixed(2))
+  });
+  const extraction = extractTabularRows(sheets, buildMappingOptions(sheets), '');
+  extraction.rows.forEach((row, index) => Object.assign(row, {
+    companyCode: agency?.[1] ?? null,
+    discount: parsed.rows[index].discount,
+    discountType: 'amount',
+    rawSourceLine: parsed.rows[index].source.slice(0, 1000),
+    sourceRowNumber: parsed.rows[index].line
+  }));
+  // Show printed-total mistakes on the affected rows in the preview.
+  for (const [noteIndex, note] of parsed.warnings.entries()) {
+    const code = parsed.warningKeys ? parsed.warningKeys[noteIndex] : note.split(' ')[1];
+    extraction.rows.forEach((row, index) => {
+      if (parsed.rows[index].customerCode === code) row.warnings?.push(`Printed total in the file is wrong. ${note}`);
+    });
+  }
+  if (parsed.statementNotes?.length) extraction.statementNotes = parsed.statementNotes;
+  if (parsed.status === 'total_mismatch') extraction.totalMismatch = parsed.issues;
+  const [stockistName, headquarters] = parsed.stockist.split(',').map((part) => part.trim());
+  return { ...extraction, stockistName, headquarters: headquarters || null };
+}
+
 async function extractPdf(buffer) {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const task = getDocument({
@@ -667,7 +784,8 @@ async function extractPdf(buffer) {
       }
     }
 
-    const reportExtraction = partyWisePdfReport(positionedRows, buffer) ||
+    const reportExtraction = customerProductSalesStatement(positionedRows, buffer) ||
+      partyWisePdfReport(positionedRows, buffer) ||
       productCustomerWisePdfReport(positionedRows, buffer) ||
       customerProductPdfReport(positionedRows, buffer);
     if (reportExtraction) {
@@ -703,4 +821,4 @@ async function extractPdf(buffer) {
   }
 }
 
-module.exports = { extractPdf };
+module.exports = { extractPdf, extractStatementSheets };

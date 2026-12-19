@@ -10,8 +10,7 @@ const FIELD_ALIASES = {
     'customer', 'customer name', 'customer/medical name', 'medical', 'medical name',
     'medical shop', 'medical shop name', 'medical store name', 'shop', 'shop name',
     'party', 'party name', 'party ledger', 'account name', 'client name', 'buyer name',
-    'customer ledger', 'ledger name', 'retailer', 'retailer name', 'pharmacy name', 'chemist',
-    'stockist', 'distributor'
+    'customer ledger', 'ledger name', 'retailer', 'retailer name', 'pharmacy name', 'chemist'
   ],
   address: ['address', 'party address', 'customer address', 'location'],
   area: ['area', 'territory', 'sales area'],
@@ -184,8 +183,33 @@ function parseTabularFile(buffer, extension) {
   for (const sheet of sheets) {
     const reportPeriod = extractTabularReportPeriod(sheet.rows);
     if (reportPeriod) Object.assign(sheet, reportPeriod);
+    addStatementDateColumn(sheet);
   }
   return sheets;
+}
+
+// Statements without a date column: use the printed "From ... To ..." period, but only
+// when it lies within one month. Otherwise rows stay flagged rather than guessed.
+function addStatementDateColumn(sheet) {
+  const { reportPeriodStart: start, reportPeriodEnd: end } = sheet;
+  if (!end || start.slice(0, 7) !== end.slice(0, 7)) return;
+  for (let headerIndex = 0; headerIndex < sheet.rows.length; headerIndex += 1) {
+    const header = sheet.rows[headerIndex];
+    if (!Array.isArray(header) || !looksLikeHeaderRow(header)) continue;
+    const { mapping } = suggestMapping(Array.from(header, headerName), true);
+    if (mapping.quantity === null || mapping.amount === null) continue;
+    if (mapping.voucherDate !== null) return;
+    const column = sheet.rows.reduce((width, row) => Math.max(width, row?.length || 0), 0);
+    const setCell = (row, value) => {
+      while (row.length < column) row.push(null);
+      row[column] = value;
+    };
+    setCell(header, 'Date');
+    for (const row of sheet.rows.slice(headerIndex + 1)) {
+      if (row && parseSpreadsheetNumber(row[mapping.quantity]) !== null) setCell(row, end);
+    }
+    return;
+  }
 }
 
 function extractTabularReportPeriod(rows) {
@@ -716,6 +740,18 @@ function buildMappingOptions(sheets) {
 
       const detected = suggestMapping(headers, likelyHeader);
       const mapping = detected.mapping;
+      // Some exports leave the product column without a heading. Accept it only when
+      // exactly one unnamed column holds text on almost every row.
+      if (likelyHeader && mapping.productName === null && mapping.customerName !== null &&
+          mapping.quantity !== null && mapping.amount !== null) {
+        const sample = sheet.rows.slice(headerRowEndIndex + 1)
+          .filter((item) => cellText(item?.[mapping.quantity]) &&
+            !/\btotal\b/i.test(item.map(cellText).join(' '))).slice(0, 100);
+        const unnamed = headers.map((_, index) => index).filter((index) =>
+          headers[index] === `Column ${index + 1}` && sample.length &&
+          sample.filter((item) => /[a-z]{3}/i.test(cellText(item[index]))).length >= sample.length * 0.9);
+        if (unnamed.length === 1) mapping.productName = unnamed[0];
+      }
       const mappedCount = Object.values(mapping).filter((index) => index !== null).length;
       const suggestedCount = Object.values(detected.suggestions).filter(Boolean).length;
       if (mappedCount === 0 && suggestedCount === 0 && !likelyHeader) continue;
@@ -1012,7 +1048,6 @@ function extractTabularRows(sheets, options, fileSha256) {
   for (let rowIndex = candidate.headerRowEndIndex + 1; rowIndex < sheet.rows.length; rowIndex += 1) {
     const source = sheet.rows[rowIndex] || [];
     if (source.every((cell) => cell == null || String(cell).trim() === '')) {
-      currentCustomer = '';
       continue;
     }
     const headingCustomerName = customerHeadingName(source);
@@ -1090,6 +1125,12 @@ function extractTabularRows(sheets, options, fileSha256) {
       warnings: []
     };
 
+    // A dash in the free-quantity column means none.
+    if (cellText(rawFields.schemeQuantity) === '-') row.schemeQuantity = 0;
+    if (row.rate === null && row.quantity && row.amount !== null) {
+      row.rate = Number((row.amount / row.quantity).toFixed(2));
+      row.warnings.push('Rate was calculated as amount divided by quantity.');
+    }
     if (!row.customerName) row.errors.push('Medical shop/customer is missing.');
     if (!row.productName) row.errors.push('Product name is missing.');
     if (!voucherDate) row.errors.push('Voucher date is missing or invalid.');

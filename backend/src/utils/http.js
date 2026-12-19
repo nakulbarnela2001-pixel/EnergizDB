@@ -5,7 +5,7 @@ function httpError(statusCode, message) {
 }
 
 function parseInteger(value, name, { min = 1, max = Number.MAX_SAFE_INTEGER, fallback } = {}) {
-  if (value === undefined && fallback !== undefined) return fallback;
+  if ((value === undefined || value === '') && fallback !== undefined) return fallback;
   const number = Number(value);
   if (!Number.isInteger(number) || number < min || number > max) {
     throw httpError(400, `${name} must be an integer between ${min} and ${max}.`);
